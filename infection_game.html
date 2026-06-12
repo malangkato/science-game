@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>콜록콜록 감염놀이</title>
+  <style>
+    /* ===== 기본 리셋 ===== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* ===== 전체 레이아웃: 화면 꽉 채우기 ===== */
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden; /* 스크롤 없이 한 화면에 모두 표시 */
+    }
+
+    body {
+      font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Segoe UI', sans-serif;
+      background: #FFF8E7;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100dvh; /* dynamic viewport height - 태블릿 주소창 대응 */
+      padding: clamp(4px, 1vh, 12px) clamp(4px, 1vw, 12px);
+      gap: clamp(4px, 1vh, 10px);
+    }
+
+    /* ===== 제목 ===== */
+    h1 {
+      font-size: clamp(1rem, 3vw, 1.7rem);
+      font-weight: 900;
+      color: #2d2d2d;
+      text-align: center;
+      letter-spacing: -0.5px;
+      line-height: 1.2;
+      flex-shrink: 0;
+    }
+
+    /* ===== 점수판 + 차례 묶음 ===== */
+    #hud {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(10px, 2vw, 28px);
+      flex-shrink: 0;
+    }
+
+    /* ===== 점수판 ===== */
+    #scoreboard {
+      display: flex;
+      align-items: center;
+      gap: clamp(8px, 1.5vw, 20px);
+      background: white;
+      border-radius: clamp(12px, 2vw, 20px);
+      padding: clamp(6px, 1vw, 12px) clamp(14px, 2.5vw, 32px);
+      box-shadow: 0 3px 12px rgba(0,0,0,0.10);
+    }
+
+    .score-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .score-label {
+      font-size: clamp(0.65rem, 1.4vw, 0.95rem);
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+    .score-label.red   { color: #e03030; }
+    .score-label.green { color: #1d9c3a; }
+
+    .score-num {
+      font-size: clamp(1.4rem, 3.5vw, 2.6rem);
+      font-weight: 900;
+      line-height: 1;
+    }
+    .score-num.red   { color: #e03030; }
+    .score-num.green { color: #1d9c3a; }
+
+    .score-sep {
+      font-size: clamp(1.2rem, 2.5vw, 2rem);
+      font-weight: 700;
+      color: #bbb;
+    }
+
+    /* ===== 차례 표시 ===== */
+    #turn-display {
+      font-size: clamp(0.85rem, 2vw, 1.3rem);
+      font-weight: 800;
+      padding: clamp(6px, 1vw, 12px) clamp(14px, 2vw, 28px);
+      border-radius: 30px;
+      background: white;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.09);
+      transition: color 0.25s, border-color 0.25s;
+      white-space: nowrap;
+    }
+    #turn-display.red-turn   { color: #e03030; border: 3px solid #e03030; }
+    #turn-display.green-turn { color: #1d9c3a; border: 3px solid #1d9c3a; }
+    #turn-display.ended      { color: #555;    border: 3px solid #bbb; }
+
+    /* ===== 안내 문구 ===== */
+    #message {
+      height: clamp(16px, 2.5vh, 26px);
+      font-size: clamp(0.75rem, 1.6vw, 1rem);
+      color: #e07800;
+      font-weight: 700;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    /* ===== 게임판 래퍼: 정사각형 보장 ===== */
+    #board-wrap {
+      /* 가로/세로 중 작은 쪽의 최대 75%를 게임판 크기로 사용 */
+      width:  min(75vw, 75vh, 660px);
+      height: min(75vw, 75vh, 660px);
+      flex-shrink: 0;
+    }
+
+    /* ===== 격자판 ===== */
+    #board {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: clamp(3px, 0.6vmin, 7px);
+      background: #e4c88a;
+      border-radius: clamp(10px, 1.5vmin, 18px);
+      padding: clamp(6px, 1vmin, 12px);
+      box-shadow: 0 4px 22px rgba(0,0,0,0.15);
+      width: 100%;
+      height: 100%;
+    }
+
+    /* ===== 개별 칸 ===== */
+    .cell {
+      border-radius: clamp(6px, 1vmin, 12px);
+      background: #fff8e8;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.12s, box-shadow 0.13s;
+      border: clamp(1.5px, 0.25vmin, 3px) solid #d4a85a;
+      /* 터치 영역 확보 */
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    /* 빈 칸 — 도달 가능 강조 */
+    .cell.empty:not(.unreachable):hover,
+    .cell.empty:not(.unreachable):active {
+      background: #ffe9a0;
+      transform: scale(1.07);
+      box-shadow: 0 0 0 3px #f0c040;
+    }
+
+    /* 클릭 불가 빈 칸 */
+    .cell.empty.unreachable {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    /* 빨강 칸 */
+    .cell.red-cell {
+      background: #e03030;
+      border-color: #b01515;
+      cursor: default;
+    }
+
+    /* 초록 칸 */
+    .cell.green-cell {
+      background: #1d9c3a;
+      border-color: #0e6825;
+      cursor: default;
+    }
+
+    /* 배치 애니메이션 */
+    @keyframes placeAnim {
+      0%   { transform: scale(0.65); opacity: 0.5; }
+      65%  { transform: scale(1.18); }
+      100% { transform: scale(1);    opacity: 1; }
+    }
+    .cell.placing { animation: placeAnim 0.28s ease; }
+
+    /* 감염 애니메이션 */
+    @keyframes infectAnim {
+      0%   { transform: scale(1); }
+      40%  { transform: scale(1.2); }
+      100% { transform: scale(1); }
+    }
+    .cell.infecting { animation: infectAnim 0.35s ease; }
+
+    /* ===== 버튼 ===== */
+    .btn {
+      font-weight: 800;
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: transform 0.12s, box-shadow 0.12s;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.15);
+      letter-spacing: 0.3px;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      /* 크기는 clamp로 태블릿~모바일 자동 대응 */
+      font-size: clamp(1rem, 2.2vw, 1.4rem);
+      padding: clamp(10px, 1.5vh, 18px) clamp(24px, 4vw, 56px);
+      flex-shrink: 0;
+    }
+    .btn:hover  { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.18); }
+    .btn:active { transform: translateY(0); }
+
+    .btn-start   { background: linear-gradient(135deg, #f7a800, #ff6e00); color: white; }
+    .btn-restart { background: linear-gradient(135deg, #4db6ff, #0062cc); color: white; }
+
+    /* ===== 결과 박스 ===== */
+    #result-box {
+      background: white;
+      border-radius: clamp(12px, 2vw, 22px);
+      padding: clamp(12px, 2vh, 24px) clamp(16px, 3vw, 36px);
+      box-shadow: 0 4px 18px rgba(0,0,0,0.13);
+      text-align: center;
+      flex-shrink: 0;
+    }
+    #result-box h2 {
+      font-size: clamp(1.1rem, 2.5vw, 1.6rem);
+      font-weight: 900;
+      color: #2d2d2d;
+      margin-bottom: 6px;
+    }
+    #result-box p {
+      font-size: clamp(0.85rem, 1.8vw, 1.1rem);
+      color: #555;
+    }
+
+    /* 숨김 */
+    .hidden { display: none !important; }
+
+    /* ===== 시작 화면 중앙 배치 ===== */
+    #start-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: clamp(10px, 2vh, 20px);
+    }
+    #start-screen p {
+      font-size: clamp(0.85rem, 1.8vw, 1.1rem);
+      color: #777;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===== 제목 ===== -->
+  <h1>😷 콜록콜록 감염놀이</h1>
+
+  <!-- ===== 시작 화면 ===== -->
+  <div id="start-screen">
+    <p>칸을 놓고 상대를 감염시켜 더 많은 칸을 차지하세요!</p>
+    <button class="btn btn-start" onclick="startGame()">게임 시작</button>
+  </div>
+
+  <!-- ===== 게임 중 UI (처음엔 숨김) ===== -->
+  <div id="game-ui" class="hidden" style="display:contents;">
+
+    <!-- HUD: 점수판 + 차례 -->
+    <div id="hud">
+      <div id="scoreboard">
+        <div class="score-block">
+          <span class="score-label red">🔴 빨강</span>
+          <span class="score-num red" id="red-score">2</span>
+        </div>
+        <div class="score-sep">:</div>
+        <div class="score-block">
+          <span class="score-label green">🟢 초록</span>
+          <span class="score-num green" id="green-score">2</span>
+        </div>
+      </div>
+      <div id="turn-display" class="red-turn">🔴 빨강 차례</div>
+    </div>
+
+    <!-- 안내 문구 -->
+    <div id="message"></div>
+
+    <!-- 7×7 격자판 -->
+    <div id="board-wrap">
+      <div id="board"></div>
+    </div>
+
+    <!-- 결과 박스 (게임 종료 후) -->
+    <div id="result-box" class="hidden">
+      <h2 id="result-title"></h2>
+      <p id="result-detail"></p>
+    </div>
+
+    <!-- 다시 시작 버튼 -->
+    <button class="btn btn-restart hidden" id="restart-btn" onclick="startGame()">🔄 다시 시작</button>
+
+  </div>
+
+  <script>
+    // ===== 상수 =====
+    const SIZE  = 7;
+    const RED   = 'red';
+    const GREEN = 'green';
+    const EMPTY = null;
+
+    // ===== 게임 상태 =====
+    let board = [];
+    let currentPlayer;
+    let gameOver;
+    let messageTimer;
+
+    // ===== 게임 시작 =====
+    function startGame() {
+      board = Array.from({ length: SIZE }, () => Array(SIZE).fill(EMPTY));
+      currentPlayer = RED;
+      gameOver = false;
+
+      // 네 모서리 초기 배치
+      board[0][0] = RED;   board[6][6] = RED;
+      board[0][6] = GREEN; board[6][0] = GREEN;
+
+      // 화면 전환
+      document.getElementById('start-screen').classList.add('hidden');
+      document.getElementById('game-ui').classList.remove('hidden');
+      document.getElementById('game-ui').style.display = 'contents';
+      document.getElementById('restart-btn').classList.add('hidden');
+      document.getElementById('result-box').classList.add('hidden');
+      setMessage('');
+
+      renderBoard();
+      updateScore();
+      updateTurnDisplay();
+    }
+
+    // ===== 격자판 렌더링 =====
+    function renderBoard() {
+      const boardEl = document.getElementById('board');
+      boardEl.innerHTML = '';
+      const reachable = getReachableCells(currentPlayer);
+
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          const cell = document.createElement('div');
+          cell.classList.add('cell');
+          cell.dataset.r = r;
+          cell.dataset.c = c;
+
+          const val = board[r][c];
+          if (val === RED)        cell.classList.add('red-cell');
+          else if (val === GREEN) cell.classList.add('green-cell');
+          else {
+            cell.classList.add('empty');
+            if (!reachable.has(`${r},${c}`)) cell.classList.add('unreachable');
+          }
+
+          cell.addEventListener('click', () => onCellClick(r, c));
+          boardEl.appendChild(cell);
+        }
+      }
+    }
+
+    // ===== 도달 가능 칸 집합 =====
+    function getReachableCells(player) {
+      const set = new Set();
+      for (let r = 0; r < SIZE; r++)
+        for (let c = 0; c < SIZE; c++)
+          if (board[r][c] === player)
+            for (const [nr, nc] of neighbors(r, c))
+              if (board[nr][nc] === EMPTY) set.add(`${nr},${nc}`);
+      return set;
+    }
+
+    // ===== 8방향 이웃 =====
+    function neighbors(r, c) {
+      const res = [];
+      for (let dr = -1; dr <= 1; dr++)
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) res.push([nr, nc]);
+        }
+      return res;
+    }
+
+    // ===== 칸 클릭 =====
+    function onCellClick(r, c) {
+      if (gameOver) return;
+
+      if (board[r][c] !== EMPTY) {
+        setMessage('이미 색칠된 칸이에요!', 1800);
+        return;
+      }
+
+      const reachable = getReachableCells(currentPlayer);
+      if (!reachable.has(`${r},${c}`)) {
+        setMessage('자신의 칸과 붙어 있는 빈 칸에만 놓을 수 있어요!', 2000);
+        return;
+      }
+
+      // 배치
+      board[r][c] = currentPlayer;
+
+      // 감염
+      const opponent = currentPlayer === RED ? GREEN : RED;
+      const infected = [];
+      for (const [nr, nc] of neighbors(r, c))
+        if (board[nr][nc] === opponent) {
+          board[nr][nc] = currentPlayer;
+          infected.push([nr, nc]);
+        }
+
+      updateScore();
+      applyAnimations(r, c, infected);
+
+      if (isBoardFull()) { endGame(); return; }
+
+      currentPlayer = opponent;
+      setMessage('');
+      updateTurnDisplay();
+      renderBoard();
+    }
+
+    // ===== 애니메이션 적용 =====
+    function applyAnimations(pr, pc, infected) {
+      renderBoard();
+      const pl = getCellEl(pr, pc);
+      if (pl) { pl.classList.add('placing'); pl.addEventListener('animationend', () => pl.classList.remove('placing'), { once: true }); }
+      for (const [nr, nc] of infected) {
+        const el = getCellEl(nr, nc);
+        if (el) { el.classList.add('infecting'); el.addEventListener('animationend', () => el.classList.remove('infecting'), { once: true }); }
+      }
+      if (infected.length > 0) setMessage(`${infected.length}칸 감염! 🦠`, 1600);
+    }
+
+    function getCellEl(r, c) {
+      return document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
+    }
+
+    // ===== 점수 업데이트 =====
+    function updateScore() {
+      let red = 0, green = 0;
+      for (let r = 0; r < SIZE; r++)
+        for (let c = 0; c < SIZE; c++) {
+          if (board[r][c] === RED)   red++;
+          if (board[r][c] === GREEN) green++;
+        }
+      document.getElementById('red-score').textContent   = red;
+      document.getElementById('green-score').textContent = green;
+      return { red, green };
+    }
+
+    // ===== 차례 표시 =====
+    function updateTurnDisplay() {
+      const el = document.getElementById('turn-display');
+      if (currentPlayer === RED) {
+        el.textContent = '🔴 빨강 차례';
+        el.className = 'red-turn';
+      } else {
+        el.textContent = '🟢 초록 차례';
+        el.className = 'green-turn';
+      }
+    }
+
+    // ===== 종료 확인 =====
+    function isBoardFull() {
+      for (let r = 0; r < SIZE; r++)
+        for (let c = 0; c < SIZE; c++)
+          if (board[r][c] === EMPTY) return false;
+      return true;
+    }
+
+    // ===== 게임 종료 =====
+    function endGame() {
+      gameOver = true;
+      const { red, green } = updateScore();
+      let title, detail;
+      if      (red > green) { title = '🔴 빨강 승리!'; }
+      else if (green > red) { title = '🟢 초록 승리!'; }
+      else                  { title = '🤝 무승부!'; }
+      detail = `빨강 ${red} : 초록 ${green}`;
+
+      document.getElementById('result-title').textContent  = title;
+      document.getElementById('result-detail').textContent = detail;
+      document.getElementById('result-box').classList.remove('hidden');
+      document.getElementById('restart-btn').classList.remove('hidden');
+
+      const td = document.getElementById('turn-display');
+      td.textContent = '게임 종료!';
+      td.className = 'ended';
+      setMessage('');
+    }
+
+    // ===== 안내 문구 =====
+    function setMessage(text, duration = 0) {
+      clearTimeout(messageTimer);
+      document.getElementById('message').textContent = text;
+      if (duration > 0)
+        messageTimer = setTimeout(() => { document.getElementById('message').textContent = ''; }, duration);
+    }
+  </script>
+
+</body>
+</html>
