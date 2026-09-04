@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>계절 몸으로 말해요 퀴즈!</title>
+    <style>
+        body {
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+            background-color: #f0f8ff;
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            margin: 0;
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .container {
+            background-color: white;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            padding: 30px;
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+        }
+        /* 카테고리 선택 화면 */
+        #category-screen {
+            display: block;
+        }
+        .category-btn {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            margin: 10px 0;
+            font-size: 18px;
+            font-weight: bold;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            background-color: #3498db;
+            color: white;
+            transition: background-color 0.2s;
+        }
+        .category-btn:hover { background-color: #2980b9; }
+        .category-btn.main-btn {
+            background-color: #e74c3c;
+            font-size: 20px;
+            animation: pulse 2s infinite;
+        }
+        .category-btn.main-btn:hover { background-color: #c0392b; }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+
+        /* 게임 화면 */
+        #game-screen { display: none; }
+        .score-board {
+            font-size: 20px;
+            font-weight: bold;
+            color: #7f8c8d;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .question-card {
+            background-color: #fffde7;
+            border: 3px dashed #f1c40f;
+            border-radius: 15px;
+            padding: 40px 20px;
+            min-height: 150px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+        .question-text {
+            font-size: 28px;
+            font-weight: 900;
+            color: #2c3e50;
+            word-break: keep-all;
+            line-height: 1.4;
+        }
+        .action-buttons {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .action-btn {
+            flex: 1;
+            padding: 20px;
+            font-size: 24px;
+            font-weight: bold;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            color: white;
+        }
+        .btn-correct { background-color: #2ecc71; }
+        .btn-correct:hover { background-color: #27ae60; }
+        .btn-pass { background-color: #95a5a6; }
+        .btn-pass:hover { background-color: #7f8c8d; }
+        
+        /* 결과 화면 */
+        #result-screen { display: none; }
+        .final-score {
+            font-size: 40px;
+            color: #e74c3c;
+            margin: 20px 0;
+            font-weight: bold;
+        }
+        .btn-home {
+            background-color: #34495e;
+            color: white;
+            padding: 15px 30px;
+            font-size: 18px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🙋‍♂️ 계절 몸으로 말해요! 🙋‍♀️</h1>
+
+    <div class="container">
+        <div id="category-screen">
+            <h3>원하는 파트를 선택하세요!</h3>
+            <button class="category-btn" onclick="startGame('weather')">1. 계절 날씨</button>
+            <button class="category-btn" onclick="startGame('clothes')">2. 계절 옷차림</button>
+            <button class="category-btn" onclick="startGame('activities')">3. 계절 놀이·활동</button>
+            <button class="category-btn" onclick="startGame('food')">4. 계절 먹거리</button>
+            <button class="category-btn" onclick="startGame('nature')">5. 계절 속 생물과 자연</button>
+            <button class="category-btn main-btn" onclick="startGame('roleplay')">6. 계절 상황극 (추천! ⭐)</button>
+        </div>
+
+        <div id="game-screen">
+            <div class="score-board">
+                <span id="current-category">카테고리</span>
+                <span>정답: <span id="score" style="color:#2ecc71;">0</span> / <span id="total-count">0</span></span>
+            </div>
+            <div class="question-card">
+                <div id="question-text" class="question-text">문제 준비 중...</div>
+            </div>
+            <div class="action-buttons">
+                <button class="action-btn btn-pass" onclick="nextQuestion(false)">틀림 (패스)</button>
+                <button class="action-btn btn-correct" onclick="nextQuestion(true)">맞음 (정답!)</button>
+            </div>
+            <button class="btn-home" style="width:100%; margin-top:20px; background-color:#e67e22;" onclick="endGame()">게임 강제 종료</button>
+        </div>
+
+        <div id="result-screen">
+            <h2>수고하셨습니다! 👏</h2>
+            <p>최종 맞춘 개수</p>
+            <div class="final-score" id="final-score-text">0개</div>
+            <button class="btn-home" onclick="goHome()">처음으로 돌아가기</button>
+        </div>
+    </div>
+
+    <script>
+        // 문제 데이터
+        const quizData = {
+            weather: {
+                title: "1. 계절 날씨",
+                items: ["봄바람", "꽃샘추위", "황사", "미세먼지", "봄비", "장마", "소나기", "폭염", "열대야", "태풍", "가을바람", "쌀쌀한 아침", "서리", "첫눈", "폭설", "한파"]
+            },
+            clothes: {
+                title: "2. 계절 옷차림",
+                items: ["두꺼운 패딩 입기", "목도리 두르기", "장갑 끼기", "귀마개 하기", "털모자 쓰기", "비옷 입기", "우산 펴기", "반팔로 갈아입기", "더워서 겉옷 벗기", "긴팔을 걷어 올리기", "바람에 모자 날아가기", "젖은 양말 벗기", "얇게 입었다가 추워하기", "패딩 지퍼 끝까지 올리기", "장갑 낀 채 휴대폰 조작하려 애쓰기"]
+            },
+            activities: {
+                title: "3. 계절 놀이·활동",
+                items: ["벚꽃 구경하기", "꽃밭에서 사진 찍기", "연날리기", "자전거 타기", "피크닉하기", "물총놀이", "물놀이", "튜브 타기", "모래성 쌓기", "계곡물에 발 담그기", "낙엽 밟기", "단풍 구경하기", "밤 줍기", "도토리 줍기", "눈사람 만들기", "눈싸움하기", "썰매 타기", "스키 타기", "눈 위에 누워 천사 모양 만들기", "얼음판에서 미끄러지기"]
+            },
+            food: {
+                title: "4. 계절 먹거리",
+                items: ["수박 크게 베어 먹기", "아이스크림 녹기 전에 급하게 먹기", "빙수 먹다가 머리가 찡하기", "시원한 음료 원샷하기", "뜨거운 호빵 호호 불기", "군고구마 껍질 벗기기", "붕어빵 먹다가 입 데기", "뜨거운 어묵 국물 마시기", "귤 까먹기", "찐옥수수 먹기", "팥빙수 섞기", "얼음 깨물다가 이 시리기", "뜨거운 국물 먹으며 땀 흘리기", "가을밤 군밤 까먹기", "딸기 따먹기"]
+            },
+            nature: {
+                title: "5. 계절 속 생물과 자연",
+                items: ["겨울잠 자는 곰", "매미가 울기", "개구리가 깨어나기", "제비가 날아오기", "철새가 떼 지어 날기", "다람쥐가 도토리 모으기", "단풍잎이 떨어지기", "나무에 새싹 돋기", "꽃이 피기", "꽃가루 날리기", "민들레 홀씨 날리기", "눈 덮인 나뭇가지 흔들리기", "낙엽이 바람에 빙글빙글 돌기", "해바라기가 해를 따라 움직이기", "잠자리 날기", "개미가 먹이 나르기", "나비가 꽃 사이를 날기", "얼어붙은 연못 위를 새가 조심조심 걷기"]
+            },
+            roleplay: {
+                title: "6. 계절 상황극",
+                items: [
+                    "한여름 자동차 문을 열었는데 너무 뜨거워서 다시 닫는 사람",
+                    "갑자기 소나기가 내려 가방으로 머리를 가리고 뛰어가는 사람",
+                    "태풍에 우산이 뒤집혀 우산과 싸우는 사람",
+                    "여름 운동장에서 너무 뜨거운 햇빛을 피해 그늘로 뛰어가는 사람",
+                    "아이스크림이 손까지 녹아내려 당황하는 사람",
+                    "계곡물에 발을 담갔다가 너무 차가워 바로 빼는 사람",
+                    "바닷가에서 파도가 예상보다 세게 와 신발이 다 젖은 사람",
+                    "모래사장이 너무 뜨거워 깡충깡충 뛰는 사람",
+                    "한밤중 너무 더워서 이불을 걷어찼다가 다시 덮었다가 반복하는 사람",
+                    "선풍기 앞에서 “아아아아” 하며 목소리 내는 사람",
+                    "봄이라고 얇게 입고 나왔다가 꽃샘추위에 덜덜 떠는 사람",
+                    "꽃구경 갔다가 꽃가루 때문에 계속 재채기하는 사람",
+                    "벚꽃 아래에서 사진 찍으려는데 바람에 머리카락이 얼굴을 덮는 사람",
+                    "봄비가 살짝 오는 줄 알고 나갔다가 점점 많이 와 뛰는 사람",
+                    "돗자리를 폈는데 바람에 계속 접혀서 씨름하는 사람",
+                    "민들레 홀씨를 불었는데 자기 얼굴 쪽으로 날아오는 사람",
+                    "황사가 심해서 마스크를 찾는 사람",
+                    "봄 소풍 가서 도시락을 열었는데 바람에 휴지가 날아가는 사람",
+                    "낙엽을 멋있게 밟으려다가 미끄러질 뻔한 사람",
+                    "낙엽을 한가득 모아 위로 던졌다가 전부 자기 머리에 떨어진 사람",
+                    "가을바람에 모자가 날아가 쫓아가는 사람",
+                    "단풍 사진을 찍으려고 계속 좋은 각도를 찾는 사람",
+                    "도토리를 줍다가 너무 많이 주워 두 손에서 계속 떨어뜨리는 사람",
+                    "아침에는 추워서 겉옷을 입었다가 낮에는 더워서 벗는 사람",
+                    "은행나무 아래를 걷다가 냄새를 맡고 표정이 바뀌는 사람",
+                    "높은 곳에 있는 감을 따려고 계속 점프하는 사람",
+                    "겨울 아침 이불 밖으로 나오기 싫어 다시 들어가는 사람",
+                    "눈길을 자신 있게 걷다가 미끄러질 뻔한 사람",
+                    "손이 너무 시려 입김을 불어가며 녹이는 사람",
+                    "첫눈이 오는 걸 발견하고 창밖을 보다가 뛰어나가는 사람",
+                    "눈사람 코를 붙이려는데 자꾸 떨어지는 사람",
+                    "눈덩이를 크게 만들다가 너무 무거워 못 굴리는 사람",
+                    "패딩을 너무 두껍게 입어 팔이 잘 안 움직이는 사람",
+                    "겨울 자동차 유리의 성에를 열심히 긁어내는 사람",
+                    "장갑을 낀 채 작은 물건을 집으려는데 계속 떨어뜨리는 사람",
+                    "밖에 나가자마자 너무 추워 몸을 웅크리고 다시 들어가는 사람",
+                    "얼음판인지 모르고 발을 디뎠다가 깜짝 놀라는 사람",
+                    "눈싸움하다 눈이 옷 안으로 들어가 깜짝 놀라는 사람"
+                ]
+            }
+        };
+
+        let currentList = [];
+        let currentIndex = 0;
+        let score = 0;
+
+        // 배열 셔플 함수 (문제가 랜덤하게 나오게 함)
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function startGame(categoryKey) {
+            // 초기화
+            score = 0;
+            currentIndex = 0;
+            
+            // 데이터 설정
+            const categoryData = quizData[categoryKey];
+            document.getElementById('current-category').innerText = categoryData.title;
+            document.getElementById('total-count').innerText = categoryData.items.length;
+            
+            // 문제 섞기 (원본 훼손 방지를 위해 복사 후 섞음)
+            currentList = shuffleArray([...categoryData.items]);
+
+            // 화면 전환
+            document.getElementById('category-screen').style.display = 'none';
+            document.getElementById('result-screen').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'block';
+
+            updateScore();
+            showQuestion();
+        }
+
+        function showQuestion() {
+            if (currentIndex >= currentList.length) {
+                endGame();
+                return;
+            }
+            document.getElementById('question-text').innerText = currentList[currentIndex];
+        }
+
+        function nextQuestion(isCorrect) {
+            if (isCorrect) {
+                score++;
+            }
+            currentIndex++;
+            updateScore();
+            showQuestion();
+        }
+
+        function updateScore() {
+            document.getElementById('score').innerText = score;
+        }
+
+        function endGame() {
+            document.getElementById('game-screen').style.display = 'none';
+            document.getElementById('result-screen').style.display = 'block';
+            document.getElementById('final-score-text').innerText = score + "개";
+        }
+
+        function goHome() {
+            document.getElementById('result-screen').style.display = 'none';
+            document.getElementById('category-screen').style.display = 'block';
+        }
+    </script>
+</body>
+</html>
